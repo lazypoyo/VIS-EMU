@@ -1,0 +1,68 @@
+name: build-azahar-libretro-core
+
+# Builds the open-source Azahar libretro core (GPL) for Linux x86_64.
+# No games, firmware, BIOS files, or encryption keys are included:
+# the built-in key blob option is explicitly turned OFF.
+
+on:
+  workflow_dispatch:
+    inputs:
+      azahar_ref:
+        description: "Azahar branch, tag, or commit to build (blank = default branch)"
+        required: false
+        default: ""
+  push:
+    paths:
+      - ".github/workflows/build-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out Azahar (with submodules)
+        uses: actions/checkout@v4
+        with:
+          repository: azahar-emu/azahar
+          ref: ${{ inputs.azahar_ref }}
+          submodules: recursive
+          path: azahar
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y llvm zip
+
+      - name: Configure
+        working-directory: azahar
+        run: |
+          cmake . -B build \
+            -DENABLE_LIBRETRO=ON \
+            -DENABLE_BUILTIN_KEYBLOB=OFF \
+            -DENABLE_LTO=OFF \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc-12 \
+            -DCMAKE_CXX_COMPILER=g++-12
+
+      - name: Build core
+        working-directory: azahar
+        run: |
+          cmake --build build --target citra_libretro --config Release -j "$(nproc)"
+          llvm-strip -s build/bin/Release/azahar_libretro.*
+
+      - name: Pack
+        working-directory: azahar
+        run: |
+          REV="$(git show -s --format='%h')"
+          zip -j -9 "../azahar-libretro-linux-x86_64-${REV}.zip" build/bin/Release/azahar_libretro.*
+          cp LICENSE.txt ../AZAHAR-LICENSE.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: azahar-libretro-linux-x86_64
+          path: |
+            azahar-libretro-*.zip
+            AZAHAR-LICENSE.txt
