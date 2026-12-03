@@ -1,8 +1,8 @@
 name: build-azahar-libretro-core-macos
 
-# Builds the Azahar libretro core for macOS, one job per architecture (both on the Intel
-# runner pool; arm64 is cross-compiled). The app workflow merges them.
-# The built-in key blob is OFF; nothing copyrighted is included.
+# Builds the Azahar libretro core for macOS (Intel, native on an Intel runner).
+# Apple Silicon is built separately in build-core-macos-arm64 (needs a scarce
+# arm64 runner). Built-in key blob OFF; nothing copyrighted is included.
 
 on:
   workflow_dispatch:
@@ -16,15 +16,9 @@ permissions:
   contents: read
 
 jobs:
-  build-macos:
+  build-macos-x86_64:
     runs-on: macos-15-intel
     timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ["x86_64", "arm64"]
-    env:
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - name: Check out Azahar (with submodules)
         uses: actions/checkout@v4
@@ -40,14 +34,10 @@ jobs:
       - name: Build core
         working-directory: azahar
         run: |
-          EXTRA=""
-          # arm64 is cross-compiled on this Intel runner: tell CMake the target CPU.
-          if [ "${{ matrix.target }}" = "arm64" ]; then EXTRA="-DCMAKE_SYSTEM_PROCESSOR=arm64"; fi
           cmake . -B build \
             -DENABLE_LIBRETRO=ON \
             -DENABLE_BUILTIN_KEYBLOB=OFF \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.target }} $EXTRA
+            -DCMAKE_BUILD_TYPE=Release
           cmake --build build --target citra_libretro --config Release
           strip -x build/bin/Release/azahar_libretro.dylib
           lipo -info build/bin/Release/azahar_libretro.dylib
@@ -58,8 +48,7 @@ jobs:
           cp azahar/build/bin/Release/azahar_libretro.dylib out/
           cp azahar/LICENSE.txt out/AZAHAR-LICENSE.txt
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: azahar-libretro-macos-${{ matrix.target }}
+          name: azahar-libretro-macos-x86_64
           path: out/

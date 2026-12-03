@@ -1,0 +1,53 @@
+name: build-azahar-libretro-core-macos-arm64
+
+# Apple Silicon core, built natively. GitHub's arm64 Mac runners are often
+# capacity-limited, so this is a separate, optional workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      azahar_ref:
+        description: "Azahar branch, tag, or commit to build (blank = default branch)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos-arm64:
+    runs-on: macos-latest
+    timeout-minutes: 240
+    steps:
+      - name: Check out Azahar (with submodules)
+        uses: actions/checkout@v4
+        with:
+          repository: azahar-emu/azahar
+          ref: ${{ inputs.azahar_ref }}
+          submodules: recursive
+          path: azahar
+
+      - name: Install tools
+        run: brew install spirv-tools
+
+      - name: Build core
+        working-directory: azahar
+        run: |
+          cmake . -B build \
+            -DENABLE_LIBRETRO=ON \
+            -DENABLE_BUILTIN_KEYBLOB=OFF \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target citra_libretro --config Release
+          strip -x build/bin/Release/azahar_libretro.dylib
+          lipo -info build/bin/Release/azahar_libretro.dylib
+
+      - name: Pack
+        run: |
+          mkdir out
+          cp azahar/build/bin/Release/azahar_libretro.dylib out/
+          cp azahar/LICENSE.txt out/AZAHAR-LICENSE.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azahar-libretro-macos-arm64
+          path: out/
