@@ -1,0 +1,63 @@
+name: build-azahar-libretro-core-macos
+
+# Builds the Azahar libretro core for macOS (Intel + Apple Silicon in ONE job, so it
+# only needs one scarce macOS runner) and merges them into a universal dylib.
+# The built-in key blob is OFF; nothing copyrighted is included.
+
+on:
+  workflow_dispatch:
+    inputs:
+      azahar_ref:
+        description: "Azahar branch, tag, or commit to build (blank = default branch)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos-universal:
+    runs-on: macos-latest
+    timeout-minutes: 240
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - name: Check out Azahar (with submodules)
+        uses: actions/checkout@v4
+        with:
+          repository: azahar-emu/azahar
+          ref: ${{ inputs.azahar_ref }}
+          submodules: recursive
+          path: azahar
+
+      - name: Install tools
+        run: brew install spirv-tools
+
+      - name: Build both architectures
+        working-directory: azahar
+        run: |
+          for ARCH in arm64 x86_64; do
+            cmake . -B build-$ARCH \
+              -DENABLE_LIBRETRO=ON \
+              -DENABLE_BUILTIN_KEYBLOB=OFF \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_OSX_ARCHITECTURES=$ARCH
+            cmake --build build-$ARCH --target citra_libretro --config Release
+          done
+
+      - name: Merge into a universal dylib and pack
+        working-directory: azahar
+        run: |
+          mkdir -p ../out
+          lipo -create -output ../out/azahar_libretro.dylib \
+            build-arm64/bin/Release/azahar_libretro.dylib \
+            build-x86_64/bin/Release/azahar_libretro.dylib
+          strip -x ../out/azahar_libretro.dylib
+          lipo -info ../out/azahar_libretro.dylib
+          cp LICENSE.txt ../out/AZAHAR-LICENSE.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: azahar-libretro-macos-universal
+          path: out/

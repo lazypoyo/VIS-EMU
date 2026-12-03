@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       core_run_id:
-        description: "Run ID of a successful build-azahar-libretro-core run (with macOS jobs)"
+        description: "Run ID of a successful build-azahar-libretro-core-macos run"
         required: true
 
 permissions:
@@ -22,13 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download the macOS cores
+      - name: Download the universal macOS core
         uses: actions/download-artifact@v4
         with:
-          pattern: azahar-libretro-macos-*
+          name: azahar-libretro-macos-universal
           run-id: ${{ inputs.core_run_id }}
           github-token: ${{ github.token }}
-          path: cores
+          path: core
 
       - name: Build the app for both architectures
         run: |
@@ -43,15 +43,11 @@ jobs:
           lipo -create -output "$APP/Contents/MacOS/VIS-EMU" \
             target/x86_64-apple-darwin/release/vis-emu \
             target/aarch64-apple-darwin/release/vis-emu
-          mkdir x86 arm
-          unzip -o cores/azahar-libretro-macos-x86_64/azahar-libretro-*.zip -d x86
-          unzip -o cores/azahar-libretro-macos-arm64/azahar-libretro-*.zip -d arm
-          lipo -create -output "$APP/Contents/MacOS/azahar_libretro.dylib" \
-            x86/azahar_libretro.dylib arm/azahar_libretro.dylib
+          cp core/azahar_libretro.dylib "$APP/Contents/MacOS/azahar_libretro.dylib"
           lipo -info "$APP/Contents/MacOS/VIS-EMU" "$APP/Contents/MacOS/azahar_libretro.dylib"
           cp src-tauri/icons/icon.icns "$APP/Contents/Resources/icon.icns"
           cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
-          cp cores/azahar-libretro-macos-arm64/AZAHAR-LICENSE.txt "$APP/Contents/Resources/AZAHAR-LICENSE.txt"
+          cp core/AZAHAR-LICENSE.txt "$APP/Contents/Resources/AZAHAR-LICENSE.txt"
           cat > "$APP/Contents/Info.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
