@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VIS-EMU</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <header class="bar">
+    <div class="brand">
+      <span class="logo">V</span>
+      <span class="word">VIS<b>·</b>EMU</span>
+    </div>
+    <div class="spacer"></div>
+    <div id="pill" class="pill idle"><span class="dot"></span><span id="pill-text">Ready</span></div>
+    <button id="btn-open" class="btn primary">Open game…</button>
+    <button id="btn-help" class="btn ghost" title="Controls">Controls</button>
+    <button id="btn-full" class="btn ghost" title="Fullscreen (F)">⛶</button>
+  </header>
+
+  <main class="stage">
+    <div id="screen-wrap" class="screen-wrap hidden">
+      <canvas id="screen" width="400" height="480"></canvas>
+    </div>
+
+    <div id="empty" class="empty">
+      <div class="drop">
+        <div class="drop-icon">▶</div>
+        <h1>Drop a game here</h1>
+        <p>Drag a decrypted <code>.3dsx</code>, <code>.cxi</code> or <code>.cci</code> file you own onto this window,<br />or click <b>Open game…</b></p>
+        <p class="fine">VIS-EMU ships with no games, firmware, or keys.</p>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <aside id="help" class="help hidden">
+    <h2>Controls</h2>
+    <table>
+      <tr><td>Arrow keys</td><td>D-Pad</td></tr>
+      <tr><td><kbd>X</kbd> / <kbd>Z</kbd></td><td>A / B</td></tr>
+      <tr><td><kbd>S</kbd> / <kbd>A</kbd></td><td>X / Y</td></tr>
+      <tr><td><kbd>Q</kbd> / <kbd>W</kbd></td><td>L / R</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Start</td></tr>
+      <tr><td><kbd>Shift</kbd></td><td>Select</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Fullscreen</td></tr>
+    </table>
+    <p class="fine">Audio, touch, and gamepad support are coming soon.</p>
+    <button id="btn-help-close" class="btn ghost">Close</button>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+[package]
+name = "vis-emu"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "VIS-EMU: a beautiful frontend for 3DS emulation"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+libretro-host = { path = "../crates/libretro-host" }
+
+[features]
+# Enabled for release builds so the UI files are embedded in the exe.
+custom-protocol = ["tauri/custom-protocol"]

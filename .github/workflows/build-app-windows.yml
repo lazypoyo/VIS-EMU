@@ -1,0 +1,73 @@
+name: build-windows-app
+
+# Builds the portable Windows app (VIS-EMU.exe + the Azahar core DLL), zips it,
+# and publishes it on the Releases page as a pre-release called "dev-windows".
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_run_id:
+        description: "Run ID of a successful build-azahar-libretro-core run"
+        required: true
+        default: "47065164441"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the Windows core
+        uses: actions/download-artifact@v4
+        with:
+          name: azahar-libretro-windows-x86_64
+          run-id: ${{ inputs.core_run_id }}
+          github-token: ${{ github.token }}
+          path: core
+
+      - name: Build the app
+        run: cargo build --release -p vis-emu --features custom-protocol
+
+      - name: Assemble the portable folder
+        run: |
+          mkdir -p dist/VIS-EMU
+          cp target/release/vis-emu.exe dist/VIS-EMU/VIS-EMU.exe
+          cd core && 7z x -y azahar-libretro-*.zip -o../dist/VIS-EMU && cd ..
+          cp core/AZAHAR-LICENSE.txt dist/VIS-EMU/AZAHAR-LICENSE.txt
+          cp LICENSE dist/VIS-EMU/LICENSE.txt
+          cat > dist/VIS-EMU/READ-ME-FIRST.txt <<'TXT'
+          VIS-EMU (early build)
+
+          1. Double-click VIS-EMU.exe. If Windows says "unknown publisher":
+             click "More info", then "Run anyway".
+          2. Drop a decrypted .3dsx / .cxi / .cci file that you own onto the window,
+             or click "Open game...".
+          3. If something goes wrong, send the file visemu.log (next to the exe).
+
+          This app includes NO games, firmware, BIOS files, or keys.
+          Built on the open-source Azahar emulator core (GPL).
+          TXT
+          ls -la dist/VIS-EMU
+          cd dist && 7z a -tzip VIS-EMU-windows.zip VIS-EMU
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VIS-EMU-windows
+          path: dist/VIS-EMU-windows.zip
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view dev-windows >/dev/null 2>&1 || gh release create dev-windows \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "VIS-EMU (Windows, latest dev build)" \
+            --notes "Portable Windows build. Unzip and double-click VIS-EMU.exe. Early build: no audio, touch, or gamepad yet."
+          gh release upload dev-windows dist/VIS-EMU-windows.zip --clobber

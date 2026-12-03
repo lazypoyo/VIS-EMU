@@ -1,0 +1,17 @@
+name: host-tests
+
+on:
+  push:
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - ".github/workflows/host-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the libretro host tests (fake core)
+        run: cargo test -p libretro-host
