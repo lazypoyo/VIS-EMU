@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build-macos-universal:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 240
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
