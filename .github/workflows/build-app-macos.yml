@@ -22,32 +22,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download the universal macOS core
+      - name: Download the macOS core(s)
         uses: actions/download-artifact@v4
         with:
-          name: azahar-libretro-macos-universal
+          pattern: azahar-libretro-macos-*
           run-id: ${{ inputs.core_run_id }}
           github-token: ${{ github.token }}
-          path: core
+          path: cores
 
-      - name: Build the app for both architectures
+      - name: Build the app
         run: |
+          ls -R cores | head -20
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
           cargo build --release -p vis-emu --features custom-protocol --target x86_64-apple-darwin
-          cargo build --release -p vis-emu --features custom-protocol --target aarch64-apple-darwin
+          if [ -f cores/azahar-libretro-macos-arm64/azahar_libretro.dylib ]; then
+            cargo build --release -p vis-emu --features custom-protocol --target aarch64-apple-darwin
+          fi
 
       - name: Assemble VIS-EMU.app
         run: |
           APP="dist/VIS-EMU.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          lipo -create -output "$APP/Contents/MacOS/VIS-EMU" \
-            target/x86_64-apple-darwin/release/vis-emu \
-            target/aarch64-apple-darwin/release/vis-emu
-          cp core/azahar_libretro.dylib "$APP/Contents/MacOS/azahar_libretro.dylib"
+          X86=cores/azahar-libretro-macos-x86_64/azahar_libretro.dylib
+          ARM=cores/azahar-libretro-macos-arm64/azahar_libretro.dylib
+          if [ -f "$ARM" ] && [ -f "$X86" ]; then
+            echo "Building a UNIVERSAL app"
+            lipo -create -output "$APP/Contents/MacOS/VIS-EMU" \
+              target/x86_64-apple-darwin/release/vis-emu target/aarch64-apple-darwin/release/vis-emu
+            lipo -create -output "$APP/Contents/MacOS/azahar_libretro.dylib" "$X86" "$ARM"
+          else
+            echo "Only the Intel core exists: building an Intel app (runs on Apple Silicon via Rosetta)"
+            cp target/x86_64-apple-darwin/release/vis-emu "$APP/Contents/MacOS/VIS-EMU"
+            cp "$X86" "$APP/Contents/MacOS/azahar_libretro.dylib"
+          fi
           lipo -info "$APP/Contents/MacOS/VIS-EMU" "$APP/Contents/MacOS/azahar_libretro.dylib"
           cp src-tauri/icons/icon.icns "$APP/Contents/Resources/icon.icns"
           cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
-          cp core/AZAHAR-LICENSE.txt "$APP/Contents/Resources/AZAHAR-LICENSE.txt"
+          cp cores/azahar-libretro-macos-x86_64/AZAHAR-LICENSE.txt "$APP/Contents/Resources/AZAHAR-LICENSE.txt"
           cat > "$APP/Contents/Info.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
