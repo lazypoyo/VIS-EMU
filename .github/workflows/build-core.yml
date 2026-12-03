@@ -66,3 +66,45 @@ jobs:
           path: |
             azahar-libretro-*.zip
             AZAHAR-LICENSE.txt
+
+  build-windows-x86_64:
+    # Cross-compiled with the same MinGW container Azahar's own CI uses.
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: reallibretroretroarch/libretro-build-mxe-win-cross-cores:mingw12
+    steps:
+      - name: Check out Azahar (with submodules)
+        uses: actions/checkout@v4
+        with:
+          repository: azahar-emu/azahar
+          ref: ${{ inputs.azahar_ref }}
+          submodules: recursive
+          path: azahar
+
+      - name: Build in cross-compile container
+        run: |
+          docker pull "$IMAGE"
+          docker run --rm --user root \
+            -v "${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}" \
+            -w "${GITHUB_WORKSPACE}/azahar" \
+            "$IMAGE" \
+            bash -lc "\
+              x86_64-w64-mingw32.static-cmake . -B build -G Ninja \
+                -DENABLE_LIBRETRO=ON -DENABLE_BUILTIN_KEYBLOB=OFF -DENABLE_LTO=OFF && \
+              x86_64-w64-mingw32.static-cmake --build build --target citra_libretro --config Release -j $(nproc) && \
+              x86_64-w64-mingw32.static-strip -s build/bin/Release/azahar_libretro.*"
+
+      - name: Pack
+        run: |
+          cd azahar
+          REV="$(git show -s --format='%h')"
+          zip -j -9 "../azahar-libretro-windows-x86_64-${REV}.zip" build/bin/Release/azahar_libretro.*
+          cp LICENSE.txt ../AZAHAR-LICENSE.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: azahar-libretro-windows-x86_64
+          path: |
+            azahar-libretro-*.zip
+            AZAHAR-LICENSE.txt
