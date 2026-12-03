@@ -1,0 +1,82 @@
+name: test-core-boots-homebrew
+
+# Headless smoke test: load the built Azahar libretro core, run a free
+# homebrew program (built from devkitPro's open examples) with the software
+# renderer, and check that a real frame comes out. No commercial games,
+# firmware, BIOS files, or keys are used anywhere.
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_run_id:
+        description: "Run ID of a successful build-azahar-libretro-core run"
+        required: true
+        default: "47059302210"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-homebrew:
+    runs-on: ubuntu-22.04
+    container: devkitpro/devkitarm
+    steps:
+      - name: Build the hello-world example
+        run: |
+          git clone --depth 1 https://github.com/devkitPro/3ds-examples.git
+          DIR="$(find 3ds-examples -type d -name hello-world | head -1)"
+          echo "building in: $DIR"
+          make -C "$DIR"
+          cp "$DIR"/*.3dsx hello-world.3dsx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hello-world-3dsx
+          path: hello-world.3dsx
+
+  boot-test:
+    needs: build-homebrew
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the built core
+        uses: actions/download-artifact@v4
+        with:
+          name: azahar-libretro-linux-x86_64
+          run-id: ${{ inputs.core_run_id }}
+          github-token: ${{ github.token }}
+          path: core
+
+      - name: Download the homebrew
+        uses: actions/download-artifact@v4
+        with:
+          name: hello-world-3dsx
+          path: content
+
+      - name: Build the test harness
+        run: |
+          curl -fsSL -o harness/libretro.h \
+            https://raw.githubusercontent.com/libretro/libretro-common/master/include/libretro.h
+          gcc -O1 -Wall -o harness/test_harness harness/test_harness.c -ldl
+          cd core && unzip -o azahar-libretro-*.zip && ls -la
+
+      - name: Run the boot test
+        run: |
+          mkdir -p ci-dirs
+          timeout 300 ./harness/test_harness core/azahar_libretro.so \
+            content/hello-world.3dsx 600 frame.ppm 2>&1 | tee test.log
+
+      - name: Make a PNG of the last frame
+        if: always()
+        run: |
+          pip install pillow >/dev/null
+          python3 -c "from PIL import Image; Image.open('frame.ppm').save('frame.png')" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-test-output
+          path: |
+            frame.png
+            test.log
