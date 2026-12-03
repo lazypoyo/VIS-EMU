@@ -7,15 +7,29 @@ use tauri::ipc::Response;
 
 struct AppState {
     session: Mutex<Option<libretro_host::Session>>,
+    /// Folder that holds the exe and the core library.
     base: PathBuf,
+    /// Writable folder for logs and the core's system/save data.
+    data: PathBuf,
 }
 
-/// Folder that holds the exe, the core library, and our data/log files.
+/// Folder that holds the exe and the core library.
 fn base_dir() -> PathBuf {
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Writable data folder. On macOS the app bundle itself must stay untouched,
+/// so use Application Support; elsewhere keep everything next to the exe (portable).
+fn data_dir(base: &Path) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home).join("Library/Application Support/VIS-EMU");
+        }
+    }
+    base.to_path_buf()
 }
 
 #[tauri::command]
@@ -32,7 +46,7 @@ fn load_content(path: String, state: tauri::State<AppState>) -> Result<String, S
         ));
     }
     libretro_host::log(&format!("load_content: {path}"));
-    let session = libretro_host::start(&core, Path::new(&path), &state.base.join("data"))?;
+    let session = libretro_host::start(&core, Path::new(&path), &state.data.join("data"))?;
     let msg = format!("{} · {:.1} fps", session.core_name, session.fps);
     *slot = Some(session);
     Ok(msg)
@@ -62,12 +76,14 @@ fn get_frame(last_seq: u32) -> Response {
 
 fn main() {
     let base = base_dir();
-    libretro_host::init_logging(&base.join("visemu.log"));
+    let data = data_dir(&base);
+    let _ = std::fs::create_dir_all(&data);
+    libretro_host::init_logging(&data.join("visemu.log"));
     libretro_host::log("VIS-EMU starting");
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState { session: Mutex::new(None), base })
+        .manage(AppState { session: Mutex::new(None), base, data })
         .invoke_handler(tauri::generate_handler![load_content, set_input, get_frame])
         .run(tauri::generate_context!())
         .expect("error while running VIS-EMU");

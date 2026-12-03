@@ -108,3 +108,49 @@ jobs:
           path: |
             azahar-libretro-*.zip
             AZAHAR-LICENSE.txt
+
+  build-macos:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ["x86_64", "arm64"]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - name: Check out Azahar (with submodules)
+        uses: actions/checkout@v4
+        with:
+          repository: azahar-emu/azahar
+          ref: ${{ inputs.azahar_ref }}
+          submodules: recursive
+          path: azahar
+
+      - name: Install tools
+        run: brew install spirv-tools
+
+      - name: Build core
+        working-directory: azahar
+        run: |
+          cmake . -B build \
+            -DENABLE_LIBRETRO=ON \
+            -DENABLE_BUILTIN_KEYBLOB=OFF \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.target }}
+          cmake --build build --target citra_libretro --config Release
+          strip -x build/bin/Release/azahar_libretro.*
+
+      - name: Pack
+        working-directory: azahar
+        run: |
+          REV="$(git show -s --format='%h')"
+          zip -j -9 "../azahar-libretro-macos-${{ matrix.target }}-${REV}.zip" build/bin/Release/azahar_libretro.*
+          cp LICENSE.txt ../AZAHAR-LICENSE.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: azahar-libretro-macos-${{ matrix.target }}
+          path: |
+            azahar-libretro-*.zip
+            AZAHAR-LICENSE.txt

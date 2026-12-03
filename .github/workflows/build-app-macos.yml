@@ -1,0 +1,89 @@
+name: build-macos-app
+
+# Builds a universal (Intel + Apple Silicon) VIS-EMU.app, ad-hoc signed, zipped,
+# and published on Releases as a pre-release called "dev-mac".
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_run_id:
+        description: "Run ID of a successful build-azahar-libretro-core run (with macOS jobs)"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the macOS cores
+        uses: actions/download-artifact@v4
+        with:
+          pattern: azahar-libretro-macos-*
+          run-id: ${{ inputs.core_run_id }}
+          github-token: ${{ github.token }}
+          path: cores
+
+      - name: Build the app for both architectures
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          cargo build --release -p vis-emu --features custom-protocol --target x86_64-apple-darwin
+          cargo build --release -p vis-emu --features custom-protocol --target aarch64-apple-darwin
+
+      - name: Assemble VIS-EMU.app
+        run: |
+          APP="dist/VIS-EMU.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          lipo -create -output "$APP/Contents/MacOS/VIS-EMU" \
+            target/x86_64-apple-darwin/release/vis-emu \
+            target/aarch64-apple-darwin/release/vis-emu
+          mkdir x86 arm
+          unzip -o cores/azahar-libretro-macos-x86_64/azahar-libretro-*.zip -d x86
+          unzip -o cores/azahar-libretro-macos-arm64/azahar-libretro-*.zip -d arm
+          lipo -create -output "$APP/Contents/MacOS/azahar_libretro.dylib" \
+            x86/azahar_libretro.dylib arm/azahar_libretro.dylib
+          lipo -info "$APP/Contents/MacOS/VIS-EMU" "$APP/Contents/MacOS/azahar_libretro.dylib"
+          cp src-tauri/icons/icon.icns "$APP/Contents/Resources/icon.icns"
+          cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
+          cp cores/azahar-libretro-macos-arm64/AZAHAR-LICENSE.txt "$APP/Contents/Resources/AZAHAR-LICENSE.txt"
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>VIS-EMU</string>
+            <key>CFBundleDisplayName</key><string>VIS-EMU</string>
+            <key>CFBundleExecutable</key><string>VIS-EMU</string>
+            <key>CFBundleIdentifier</key><string>studio.vividink.visemu</string>
+            <key>CFBundleIconFile</key><string>icon</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          # ad-hoc signature (free): needed so Apple Silicon will launch it at all
+          codesign --force --deep -s - "$APP"
+          codesign -dv "$APP" 2>&1 | head -5
+          cd dist && ditto -c -k --keepParent VIS-EMU.app VIS-EMU-mac.zip && ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VIS-EMU-mac
+          path: dist/VIS-EMU-mac.zip
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view dev-mac >/dev/null 2>&1 || gh release create dev-mac \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "VIS-EMU (macOS, latest dev build)" \
+            --notes "Universal macOS build (Intel + Apple Silicon). Unzip, then right-click VIS-EMU.app and choose Open the first time. Early build: no audio, touch, or gamepad yet."
+          gh release upload dev-mac dist/VIS-EMU-mac.zip --clobber
