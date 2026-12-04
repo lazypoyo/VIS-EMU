@@ -166,3 +166,41 @@ body.playing #notice {
 .cheat-item pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 #menu-status:empty, #feature-status:empty { display: none; }
 #feature-status, #menu-status { margin-bottom: 8px; font-size: .85rem; }
+
+/* ===== VIS-EMU theme ===== */
+:root { --vis-a: #7c5cff; --vis-b: #ff4fd8; --vis-c: #3dd9ff; }
+body {
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(124,92,255,.28), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(255,79,216,.18), transparent 60%),
+    #0b0d14;
+  background-attachment: fixed; min-height: 100vh;
+}
+#selection-title {
+  font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -.02em; margin: 18px 0 6px; font-weight: 800;
+  background: linear-gradient(90deg, var(--vis-c), var(--vis-a) 50%, var(--vis-b));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+#selection-title .tag {
+  font-size: .8rem; vertical-align: middle; letter-spacing: .12em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 99px; color: #fff; -webkit-text-fill-color: #fff;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+}
+p.sub { color: #aab0c4; font-size: .95rem; }
+button {
+  background: linear-gradient(135deg, var(--vis-a), var(--vis-b)); border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(124,92,255,.35); transition: transform .12s, filter .12s; font-weight: 600;
+}
+button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+button:active { transform: translateY(0) scale(.98); }
+button.alt { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); box-shadow: none; backdrop-filter: blur(8px); }
+#library, .demo-picker, dialog {
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 16px; padding: 12px 16px; backdrop-filter: blur(14px);
+}
+dialog { color: inherit; background: rgba(16,18,30,.96); }
+dialog::backdrop { background: rgba(5,6,12,.7); backdrop-filter: blur(4px); }
+td { border-bottom-color: rgba(255,255,255,.08); }
+a { color: var(--vis-c); }
+button:focus-visible, summary:focus-visible, #screen:focus-visible { outline-color: var(--vis-c); }
+#screen { border-radius: 14px; box-shadow: 0 20px 60px rgba(124,92,255,.35), 0 0 0 1px rgba(255,255,255,.1); }

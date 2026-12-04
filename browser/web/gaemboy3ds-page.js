@@ -14,7 +14,7 @@ import {
 import { bindTouchControls } from './gaemboy3ds-touch.js?v=26';
 
 const STATE_SIZE = 360;
-const STATUS = ['avvio', 'caricamento…', 'in esecuzione', 'errore'];
+const STATUS = ['starting', 'loading…', 'running', 'error'];
 const NATIVE_FPS = 59.83;
 const AUDIO_HZ = 32728;
 // libretro joypad ids: B0 Y1 Select2 Start3 Up4 Down5 Left6 Right7 A8 X9 L10 R11 ZL12 ZR13 Home14
@@ -67,11 +67,11 @@ setInterval(() => {
 }, 500);
 // Italian hints for the core messages a user hits with real game dumps.
 const HINTS = [
-  [/encrypted/i, 'Il gioco è criptato: Azahar richiede un dump decrittato della tua cartuccia (es. GodMode9 → "Decrypt").'],
-  [/obtain loader|not supported|invalid format/i, 'Formato non riconosciuto: usa .3ds/.cci/.cxi/.app decrittati o un homebrew .3dsx (i .cia vanno prima installati).'],
-  [/GBA Virtual Console/i, 'I titoli GBA Virtual Console non sono supportati da Azahar.'],
-  [/system archive/i, 'Il gioco richiede file di sistema del 3DS che non sono inclusi.'],
-  [/ROM metadata/i, 'Il file non sembra un gioco 3DS valido (danneggiato, troncato o di un altro sistema).'],
+  [/encrypted/i, 'This game is encrypted: Azahar needs a decrypted dump of your own cartridge (e.g. GodMode9 → "Decrypt").'],
+  [/obtain loader|not supported|invalid format/i, 'Unrecognized format: use decrypted .3ds/.cci/.cxi/.app or a .3dsx homebrew (.cia files must be installed first).'],
+  [/GBA Virtual Console/i, 'GBA Virtual Console titles aren’t supported by Azahar.'],
+  [/system archive/i, 'This game needs 3DS system files that are not included.'],
+  [/ROM metadata/i, 'That file doesn’t look like a valid 3DS game (corrupted, truncated, or from another system).'],
 ];
 function notice(text, kind = 'info') {
   const hint = HINTS.find(([re]) => re.test(text));
@@ -83,10 +83,10 @@ function notice(text, kind = 'info') {
 }
 
 if (useSw) {
-  notice(`Renderer software forzato da ?sw: i giochi 3D pesanti girano molto più lenti. Per WebGL2 (GPU, consigliato) apri ${location.origin}${location.pathname}`, 'bad');
+  notice(`Software renderer forced by ?sw: heavy 3D games will run much slower. For WebGL2 (GPU, recommended) open ${location.origin}${location.pathname}`, 'bad');
 }
 if (!crossOriginIsolated) {
-  notice('La pagina non è cross-origin isolated (servono header COOP/COEP): i thread WASM non possono partire.', 'bad');
+  notice('Page is not cross-origin isolated (COOP/COEP headers needed): WASM threads can’t start.', 'bad');
 }
 
 let worker = null;
@@ -164,7 +164,7 @@ function renderCheats(items) {
     enabled.type = 'checkbox';
     enabled.checked = cheat.enabled;
     enabled.addEventListener('change', async () => {
-      const result = await performFeature('toggle-cheat', { index, enabled: enabled.checked }, 'Cheat aggiornato.');
+      const result = await performFeature('toggle-cheat', { index, enabled: enabled.checked }, 'Cheat updated.');
       if (!result) enabled.checked = cheat.enabled;
     });
     label.append(enabled, document.createTextNode(cheat.name));
@@ -173,10 +173,10 @@ function renderCheats(items) {
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'alt';
-    remove.textContent = 'Elimina';
+    remove.textContent = 'Delete';
     remove.addEventListener('click', () => {
-      if (confirm(`Eliminare il cheat "${cheat.name}"?`)) {
-        performFeature('delete-cheat', { index }, 'Cheat eliminato.');
+      if (confirm(`Delete cheat "${cheat.name}"?`)) {
+        performFeature('delete-cheat', { index }, 'Cheat deleted.');
       }
     });
     item.append(label, code, remove);
@@ -203,7 +203,7 @@ async function performFeature(action, data = {}, success = '') {
         if (current.slots) renderSlots(current.slots);
         if (current.cheats) renderCheats(current.cheats);
       } catch (refreshError) {
-        message += ` Impossibile aggiornare la lista: ${refreshError.message || refreshError}`;
+        message += ` Couldn't refresh the list: ${refreshError.message || refreshError}`;
       }
     }
     featureMessage(message, true);
@@ -233,7 +233,7 @@ async function ensureAudio() {
     audioNode.port.postMessage({ type: 'mute', muted: !audioOn });
     if (memory) initAudio();
   } catch (err) {
-    log(`[audio] non disponibile: ${err}`);
+    log(`[audio] unavailable: ${err}`);
     audioCtx = null;
   }
 }
@@ -252,7 +252,7 @@ function boot(file) {
   for (const id of ['demo', 'demo3d']) $(id).disabled = true;
   $('pick').disabled = true;
   $('rom-info').textContent = `${file.name} · ${(file.size / 1048576).toFixed(1)} MB · letto in locale, nessun upload`;
-  log(`Avvio ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`);
+  log(`Starting ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`);
   const t0 = performance.now();
   worker = new Worker('./gaemboy3ds-worker.js?v=26', { type: 'module' });
   $('selection-view').hidden = $('selection-footer').hidden = true;
@@ -260,23 +260,23 @@ function boot(file) {
   document.body.classList.add('playing');
   $('game-title').textContent = file.name;
   $('notice').hidden = true;
-  $('game-status').textContent = 'Caricamento…';
+  $('game-status').textContent = 'Loading…';
   canvas.focus({ preventScroll: true });
   window.scrollTo(0, 0);
   renderLibrary();
   worker.onerror = (e) => {
     watchdog.reported = true;
-    const msg = `${e.message || 'errore sconosciuto'} (${e.filename || '?'}:${e.lineno || '?'})`;
+    const msg = `${e.message || 'unknown error'} (${e.filename || '?'}:${e.lineno || '?'})`;
     log(`[worker] ${msg}`);
-    $('game-status').textContent = 'Errore: apri il Menu per cambiare gioco.';
+    $('game-status').textContent = 'Error: open the Menu to change game.';
     resetInput();
     $('touch-controls').disabled = true;
-    notice(`Il worker dell'emulatore si è interrotto: ${msg}`, 'bad');
+    notice(`The emulator worker stopped: ${msg}`, 'bad');
     failRequests(`Worker interrotto: ${msg}`);
   };
   worker.onmessageerror = () => {
-    log('[worker] messaggio non deserializzabile');
-    failRequests('Risposta del worker non leggibile.');
+    log('[worker] message could not be deserialized');
+    failRequests('Worker response unreadable.');
   };
   worker.onmessage = ({ data }) => {
     switch (data.type) {
@@ -286,9 +286,9 @@ function boot(file) {
         logTotal = data.total;
         break;
       case 'error':
-        $('game-status').textContent = 'Caricamento non riuscito: apri il Menu per cambiare gioco.';
-        notice(`Errore nel caricamento del modulo: ${data.message}`, 'bad');
-        log(`[errore] ${data.message}`);
+        $('game-status').textContent = 'Loading failed: open the Menu to change game.';
+        notice(`Module load error: ${data.message}`, 'bad');
+        log(`[error] ${data.message}`);
         failRequests(data.message);
         break;
       case 'warning':
@@ -306,8 +306,8 @@ function boot(file) {
         onPerf(data);
         break;
       case 'saved':
-        $('s-saves').textContent = data.ok ? `ok ${new Date().toLocaleTimeString()}` : `errore: ${data.error}`;
-        if (!data.ok) notice(`Impossibile conservare i salvataggi nel browser: ${data.error}`, 'bad');
+        $('s-saves').textContent = data.ok ? `ok ${new Date().toLocaleTimeString()}` : `error: ${data.error}`;
+        if (!data.ok) notice(`Couldn't keep saves in the browser: ${data.error}`, 'bad');
         break;
       case 'ready':
         memory = data.memory;
@@ -321,7 +321,7 @@ function boot(file) {
         bench.startedAt = performance.now();
         for (const id of ['throttle', 'audio', 'save']) $(id).disabled = false;
         storageAvailable = !data.storageError;
-        if (data.storageError) featureMessage(`Salvataggi non disponibili: ${data.storageError}`, true);
+        if (data.storageError) featureMessage(`Saves unavailable: ${data.storageError}`, true);
         refreshFeatureControls();
         if (storageAvailable && readI('status') === 2) initializeFeatures();
         initAudio();
@@ -350,7 +350,7 @@ function boot(file) {
     try {
       offscreen = canvas.transferControlToOffscreen();
     } catch (err) {
-      log(`[video] OffscreenCanvas non disponibile, uso software: ${err.message}`);
+      log(`[video] OffscreenCanvas unavailable, using software: ${err.message}`);
     }
   }
   // Ask to keep site storage (saves and the local ROM copy) from being evicted under pressure.
@@ -441,7 +441,7 @@ function updateStats() {
   const speed = (100 * fps) / NATIVE_FPS;
   const buffered = (readI('audioWrite') - readI('audioRead')) >>> 0;
   $('s-status').textContent = STATUS[status] ?? status;
-  $('game-status').textContent = status === 2 ? (romCopyPct != null && romCopyPct < 100 ? `Prima partita: copia locale del gioco ${romCopyPct}%` : '') : status === 3 ? 'Errore: apri il Menu per cambiare gioco.' : 'Caricamento…';
+  $('game-status').textContent = status === 2 ? (romCopyPct != null && romCopyPct < 100 ? `First run: making a local copy of the game ${romCopyPct}%` : '') : status === 3 ? 'Error: open the Menu to change game.' : 'Loading…';
   $('s-renderer').textContent = ctx ? 'Software (CPU)' : 'WebGL2 (GPU)';
   $('s-status').className = status === 2 ? 'good' : status === 3 ? 'bad' : 'mid';
   $('s-load').textContent = readF('loadMs') ? `${readF('loadMs').toFixed(0)} ms` : '—';
@@ -469,7 +469,7 @@ function updateStats() {
     log(`[core] ${msg}`);
     notice(msg, status === 3 || /encrypt|fail|error|unable|not supported/i.test(msg) ? 'bad' : 'info');
   }
-  if (status === 3 && $('notice').hidden) notice('Il core non è riuscito a caricare il file (Menu → Avanzate).', 'bad');
+  if (status === 3 && $('notice').hidden) notice('The core couldn’t load the file (Menu → Advanced).', 'bad');
   bench.frames.push({ t: elapsed, frames, fps, avgMs, audioSeconds: audio / AUDIO_HZ, status });
   if (bench.frames.length > 4000) bench.frames.splice(0, bench.frames.length - 4000);
   checkFreeze(status, frames, now);
@@ -481,8 +481,8 @@ const watchdog = { frames: -1, since: 0, reported: false };
 function checkFreeze(status, frames, now) {
   if (status !== 2 || frames !== watchdog.frames) {
     if (watchdog.reported && status === 2) {
-      log(`[watchdog] l'emulazione è ripartita (frame ${frames})`);
-      notice('L\'emulazione è ripartita.', 'info');
+      log(`[watchdog] emulation resumed (frame ${frames})`);
+      notice('Emulation resumed.', 'info');
     }
     watchdog.frames = frames;
     watchdog.since = now;
@@ -492,7 +492,7 @@ function checkFreeze(status, frames, now) {
   if (!watchdog.reported && now - watchdog.since > 5000 && !document.hidden) {
     watchdog.reported = true;
     log(`[watchdog] nessun frame da ${((now - watchdog.since) / 1000).toFixed(1)} s (fermo a ${frames})`);
-    notice(`L'emulazione sembra bloccata (frame fermi a ${frames}). Apri Menu → Avanzate per scaricare il log.`, 'bad');
+    notice(`Emulation looks stuck (frames frozen at ${frames}). Open Menu → Advanced to download the log.`, 'bad');
   }
 }
 
@@ -571,15 +571,15 @@ function renderLibrary() {
     const item = document.createElement('li');
     const play = document.createElement('button');
     play.type = 'button';
-    play.textContent = 'Gioca';
+    play.textContent = 'Play';
     play.disabled = !!worker;
     if (!library.live) play.title = hasDirectoryPicker
-      ? 'Chiede di nuovo il permesso di lettura e avvia il gioco'
-      : 'Apre la scelta della cartella: conferma la stessa cartella e il gioco parte';
+      ? 'Asks for read permission again and starts the game'
+      : 'Opens the folder picker: confirm the same folder and the game starts';
     play.onclick = () => (library.live ? launchGame(game) : reconnectAndLaunch(game));
     const label = document.createElement('span');
     label.className = 'game';
-    label.textContent = game.path + (game.path === last ? '  · ultimo avviato' : '');
+    label.textContent = game.path + (game.path === last ? '  · last played' : '');
     const meta = document.createElement('span');
     meta.className = 'meta';
     meta.textContent = formatSize(game.size);
@@ -591,13 +591,13 @@ function renderLibrary() {
 function showLibrary(result, live) {
   library = { ...result, live };
   const count = result.games.length;
-  const where = result.folderName ? `«${result.folderName}»` : 'la cartella';
-  let text = count ? `${count} ${count === 1 ? 'gioco' : 'giochi'} in ${where}.` : `Nessun gioco 3DS trovato in ${where}.`;
-  if (result.truncated) text += ' Elenco limitato ai primi 2000 file.';
+  const where = result.folderName ? `“${result.folderName}”` : 'the folder';
+  let text = count ? `${count} ${count === 1 ? 'game' : 'games'} in ${where}.` : `No 3DS games found in ${where}.`;
+  if (result.truncated) text += ' List limited to the first 2000 files.';
   if (!live) {
     text += hasDirectoryPicker
-      ? ' Premi «Riconnetti cartella» per leggerla di nuovo.'
-      : ' Premi «Gioca» e conferma la stessa cartella.';
+      ? ' Press “Reconnect folder” to read it again.'
+      : ' Press “Play” and confirm the same folder.';
   }
   libStatus(text);
   try {
@@ -611,14 +611,14 @@ async function scanRoot(requestAccess) {
   let permission = await rootHandle.queryPermission({ mode: 'read' });
   if (permission !== 'granted' && requestAccess) permission = await rootHandle.requestPermission({ mode: 'read' });
   if (permission !== 'granted') {
-    $('lib-refresh').textContent = 'Riconnetti cartella';
+    $('lib-refresh').textContent = 'Reconnect folder';
     const saved = readSavedMetadata();
     if (saved) showLibrary(saved, false);
-    else libStatus(`Cartella «${rootHandle.name}» memorizzata: premi «Riconnetti cartella» per leggerla.`);
+    else libStatus(`Folder “${rootHandle.name}” remembered: press “Reconnect folder” to read it.`);
     renderLibrary();
     return;
   }
-  $('lib-refresh').textContent = 'Aggiorna';
+  $('lib-refresh').textContent = 'Refresh';
   libStatus('Lettura della cartella…');
   showLibrary(await scanDirectoryHandle(rootHandle), true);
 }
@@ -633,13 +633,13 @@ function readSavedMetadata() {
 }
 
 // Browsers cannot reopen a folder without a user gesture, nor preselect its path in the dialog;
-// the click on «Gioca» provides the gesture, and macOS usually opens the last used folder.
+// the click on “Play” provides the gesture, and macOS usually opens the last used folder.
 async function reconnectAndLaunch(game) {
   if (worker) return;
   ensureAudio();
   if (!hasDirectoryPicker) {
     pendingGamePath = game.path;
-    libStatus(`Conferma la cartella «${library.folderName || 'dei giochi'}» per avviare «${game.name}».`);
+    libStatus(`Confirm the folder “${library.folderName || 'your games'}” to start “${game.name}”.`);
     $('lib-dir').value = '';
     $('lib-dir').click();
     return;
@@ -650,7 +650,7 @@ async function reconnectAndLaunch(game) {
     try {
       await scanRoot(true);
     } catch (err) {
-      libStatus(`Impossibile leggere la cartella: ${err.message}`, true);
+      libStatus(`Couldn't read the folder: ${err.message}`, true);
       return;
     }
   }
@@ -661,7 +661,7 @@ function launchFromLibrary(path, size) {
   const candidates = library.games.filter((g) => g.path === path);
   const game = candidates.find((g) => g.size === size) || candidates[0];
   if (game) launchGame(game);
-  else libStatus(`«${path}» non è presente nella cartella selezionata: scegli il gioco dall'elenco aggiornato.`, true);
+  else libStatus(`“${path}” isn't in the selected folder: pick the game from the refreshed list.`, true);
 }
 
 async function pickFolder() {
@@ -677,11 +677,11 @@ async function pickFolder() {
     try {
       await saveRootHandle(handle);
     } catch (err) {
-      libStatus(`La cartella non potrà essere ricordata dopo il ricaricamento: ${err.message}`, true);
+      libStatus(`The folder can't be remembered after reload: ${err.message}`, true);
     }
     await scanRoot(true);
   } catch (err) {
-    if (err.name !== 'AbortError') libStatus(`Impossibile leggere la cartella: ${err.message}`, true);
+    if (err.name !== 'AbortError') libStatus(`Couldn't read the folder: ${err.message}`, true);
   }
 }
 
@@ -695,8 +695,8 @@ async function launchGame(game) {
   } catch (err) {
     const missing = err.name === 'NotFoundError' || err.name === 'NotReadableError';
     libStatus(missing
-      ? `«${game.path}» non è più leggibile (spostato, rinominato o modificato): premi «${$('lib-refresh').textContent}».`
-      : `Impossibile aprire «${game.path}»: ${err.message}`, true);
+      ? `“${game.path}” is no longer readable (moved, renamed or changed): press “${$('lib-refresh').textContent}”.`
+      : `Couldn’t open “${game.path}”: ${err.message}`, true);
   }
 }
 
@@ -706,13 +706,13 @@ $('lib-dir').onchange = (e) => {
   pendingGamePath = null;
   if (!e.target.files.length) return;
   const previous = library?.games.find((g) => g.path === pending);
-  $('lib-refresh').textContent = 'Aggiorna';
+  $('lib-refresh').textContent = 'Refresh';
   showLibrary(gamesFromFileList(e.target.files), true);
   if (pending) launchFromLibrary(pending, previous?.size);
 };
 $('lib-dir').addEventListener('cancel', () => { pendingGamePath = null; });
 $('lib-refresh').onclick = () => {
-  if (rootHandle) scanRoot(true).catch((err) => libStatus(`Impossibile leggere la cartella: ${err.message}`, true));
+  if (rootHandle) scanRoot(true).catch((err) => libStatus(`Couldn't read the folder: ${err.message}`, true));
   else pickFolder();
 };
 $('lib-forget').onclick = async () => {
@@ -724,9 +724,9 @@ $('lib-forget').onclick = async () => {
   rootHandle = null;
   library = null;
   $('lib-dir').value = '';
-  $('lib-refresh').textContent = 'Aggiorna';
+  $('lib-refresh').textContent = 'Refresh';
   $('lib-filter').hidden = true;
-  libStatus('Cartella dimenticata. I salvataggi nel browser non sono stati toccati.');
+  libStatus('Folder forgotten. Browser saves were not touched.');
   renderLibrary();
 };
 $('lib-filter').oninput = renderLibrary;
@@ -742,7 +742,7 @@ $('lib-filter').oninput = renderLibrary;
     rootHandle = (await loadRootHandle()) || null;
     await scanRoot(false);
   } catch (err) {
-    libStatus(`Impossibile ripristinare la cartella: ${err.message}`, true);
+    libStatus(`Couldn't restore the folder: ${err.message}`, true);
   }
 })();
 
@@ -754,7 +754,7 @@ async function startDemo(name) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     boot(new File([await res.blob()], name));
   } catch (err) {
-    notice(`Impossibile aprire la demo ${name}: ${err.message}. Usa «Apri ROM».`, 'bad');
+    notice(`Couldn't open demo ${name}: ${err.message}. Use “Open ROM”.`, 'bad');
   }
 }
 $('demo').onclick = () => startDemo($('demo').dataset.file);
@@ -788,7 +788,7 @@ addEventListener('drop', (e) => {
 $('throttle').onclick = () => {
   const next = readI('throttle') ? 0 : 1;
   writeI('throttle', next);
-  $('throttle').textContent = next ? 'Velocità: 60 fps' : 'Velocità: massima';
+  $('throttle').textContent = next ? 'Speed: 60 fps' : 'Speed: max';
 };
 $('audio').onclick = async () => {
   audioOn = !audioOn;
@@ -810,7 +810,7 @@ gameMenu.addEventListener('close', () => {
   canvas.focus({ preventScroll: true });
 });
 $('back-library').onclick = async () => {
-  if (!confirm('Tornare alla selezione giochi? I progressi non salvati nel gioco o in uno stato andranno persi.')) return;
+  if (!confirm('Go back to game selection? Progress not saved in-game or in a state will be lost.')) return;
   resetInput();
   if (storageAvailable) {
     const result = await performFeature('sync-saves');
@@ -825,16 +825,16 @@ $('back-library').onclick = async () => {
 $('state-slot').onchange = refreshFeatureControls;
 $('state-save').onclick = () => {
   const slot = slots.find((item) => item.slot === Number($('state-slot').value));
-  if (slot?.exists && !confirm(`Sovrascrivere lo stato nello slot ${slot.slot}?`)) return;
-  performFeature('save-state', { slot: Number($('state-slot').value) }, 'Stato salvato nel browser.');
+  if (slot?.exists && !confirm(`Overwrite the state in slot ${slot.slot}?`)) return;
+  performFeature('save-state', { slot: Number($('state-slot').value) }, 'State saved in the browser.');
 };
 $('state-load').onclick = () => {
-  performFeature('load-state', { slot: Number($('state-slot').value) }, 'Stato caricato.');
+  performFeature('load-state', { slot: Number($('state-slot').value) }, 'State loaded.');
 };
 $('state-delete').onclick = () => {
   const slot = Number($('state-slot').value);
-  if (confirm(`Eliminare lo stato nello slot ${slot}?`)) {
-    performFeature('delete-state', { slot }, 'Stato eliminato.');
+  if (confirm(`Delete the state in slot ${slot}?`)) {
+    performFeature('delete-state', { slot }, 'State deleted.');
   }
 };
 $('export-saves').onclick = async () => {
@@ -846,7 +846,7 @@ $('export-saves').onclick = async () => {
   link.download = `gaemboy3ds-backup-${new Date().toISOString().slice(0, 10)}.zip`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  featureMessage(`Backup esportato: ${result.files} file.`);
+  featureMessage(`Backup exported: ${result.files} files.`);
 };
 $('cheat-add').onclick = async () => {
   const name = $('cheat-name').value.trim();
@@ -884,13 +884,13 @@ function stopMicrophone() {
     microphoneContext.close().catch((err) => log(`[microfono] chiusura: ${err}`));
   }
   microphoneStream = microphoneContext = microphoneNode = microphoneBuffer = null;
-  $('mic-toggle').textContent = 'Attiva microfono';
-  $('mic-status').textContent = 'Disattivato';
+  $('mic-toggle').textContent = 'Enable microphone';
+  $('mic-status').textContent = 'Off';
 }
 
 async function startMicrophone() {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode || !window.SharedArrayBuffer) {
-    throw new Error('Il browser non supporta la cattura audio richiesta.');
+    throw new Error('This browser doesn’t support the required audio capture.');
   }
   const stream = await navigator.mediaDevices.getUserMedia({ audio: {
     channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
@@ -915,7 +915,7 @@ async function startMicrophone() {
     source.connect(microphoneNode).connect(silent).connect(microphoneContext.destination);
     worker.postMessage({ type: 'microphone-buffer', buffer: microphoneBuffer });
     await microphoneContext.resume();
-    if (!pageActive || microphoneContext.state !== 'running') throw new Error('Acquisizione audio non avviata.');
+    if (!pageActive || microphoneContext.state !== 'running') throw new Error('Audio capture didn’t start.');
     stream.getAudioTracks()[0].addEventListener('ended', () => {
       stopMicrophone();
       featureMessage('Microfono scollegato.', true);
@@ -926,7 +926,7 @@ async function startMicrophone() {
       featureMessage('Elaborazione del microfono interrotta.', true);
       refreshFeatureControls();
     }, { once: true });
-    $('mic-toggle').textContent = 'Disattiva microfono';
+    $('mic-toggle').textContent = 'Disable microphone';
     $('mic-status').textContent = 'Attivo';
   } catch (err) {
     stopMicrophone();
@@ -940,13 +940,13 @@ function stopCamera() {
   if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
   if (cameraVideo) cameraVideo.srcObject = null;
   cameraStream = cameraVideo = cameraTimer = null;
-  $('camera-toggle').textContent = 'Attiva fotocamera';
-  $('camera-status').textContent = 'Disattivata';
+  $('camera-toggle').textContent = 'Enable camera';
+  $('camera-status').textContent = 'Off';
 }
 
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia || !cameraBuffer) {
-    throw new Error('Il browser non supporta la cattura video richiesta.');
+    throw new Error('This browser doesn’t support the required video capture.');
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: { ideal: $('camera-facing').value }, width: { ideal: 320 }, height: { ideal: 240 } },
@@ -968,7 +968,7 @@ async function startCamera() {
     frameCanvas.width = 320;
     frameCanvas.height = 240;
     const context = frameCanvas.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('Impossibile preparare i frame della fotocamera.');
+    if (!context) throw new Error('Couldn’t prepare camera frames.');
     cameraTimer = setInterval(() => {
       try {
         if (!cameraVideo?.videoWidth) return;
@@ -993,8 +993,8 @@ async function startCamera() {
       featureMessage('Fotocamera scollegata.', true);
       refreshFeatureControls();
     }, { once: true });
-    $('camera-toggle').textContent = 'Disattiva fotocamera';
-    $('camera-status').textContent = 'Attiva';
+    $('camera-toggle').textContent = 'Disable camera';
+    $('camera-status').textContent = 'On';
   } catch (err) {
     stopCamera();
     throw err;
@@ -1013,7 +1013,7 @@ async function toggleMedia(kind) {
       else await startCamera();
     }
   } catch (err) {
-    featureMessage(`Impossibile attivare ${kind}: ${err.message || err}`, true);
+    featureMessage(`Couldn't enable ${kind}: ${err.message || err}`, true);
   } finally {
     mediaBusy = false;
     refreshFeatureControls();

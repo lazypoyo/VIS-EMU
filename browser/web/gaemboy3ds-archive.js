@@ -23,7 +23,7 @@ function dateTime(value) {
 }
 
 export function createSaveArchive(entries) {
-  if (entries.length > 65535) throw new Error('Troppi file per un archivio ZIP.');
+  if (entries.length > 65535) throw new Error('Too many files for a ZIP archive.');
   const local = [];
   const central = [];
   let offset = 0;
@@ -31,12 +31,12 @@ export function createSaveArchive(entries) {
   for (const entry of entries) {
     if (!entry.name || entry.name.startsWith('/') || entry.name.includes('\\') ||
         entry.name.split('/').some((part) => !part || part === '.' || part === '..')) {
-      throw new Error(`Percorso non valido nell'archivio: ${entry.name}`);
+      throw new Error(`Invalid path in archive: ${entry.name}`);
     }
     const name = encoder.encode(entry.name);
     const data = entry.data;
     if (!(data instanceof Uint8Array) || name.length > 65535 || data.length > 0xffffffff) {
-      throw new Error(`File non esportabile: ${entry.name}`);
+      throw new Error(`File can't be exported: ${entry.name}`);
     }
     const checksum = crc32(data);
     const { date, time } = dateTime(entry.modified);

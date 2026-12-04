@@ -65,7 +65,7 @@ export async function scanDirectoryHandle(root) {
 // Opens the game right before launch and checks it is still readable (moved/changed files fail here).
 export async function openGame(game) {
   const file = game.handle ? await game.handle.getFile() : game.file;
-  if (!file) throw new Error('File non disponibile: riseleziona la cartella.');
+  if (!file) throw new Error('File unavailable: re-select the folder.');
   await file.slice(0, 1).arrayBuffer();
   return file;
 }
