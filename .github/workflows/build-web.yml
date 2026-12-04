@@ -1,0 +1,46 @@
+name: build-web
+
+# Builds the browser (WebAssembly) version of VIS-EMU: the Azahar core compiled with
+# Emscripten, plus the web page. No games, firmware, or keys are included.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "browser/**"
+      - ".github/workflows/build-web.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: sudo apt-get update -y && sudo apt-get install -y ninja-build
+
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install latest
+          "$HOME/emsdk/emsdk" activate latest
+          source "$HOME/emsdk/emsdk_env.sh"
+          emcc --version | head -1
+
+      - name: Fetch Azahar (pinned) and apply the wasm patches
+        run: bash browser/scripts/fetch-azahar-full.sh
+
+      - name: Build
+        run: bash browser/scripts/build.sh
+
+      - name: Record source commit
+        run: echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY} @ ${GITHUB_SHA}" > browser/dist/SOURCE.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vis-emu-web-dist
+          path: browser/dist/
