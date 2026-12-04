@@ -34,7 +34,7 @@ if [ ! -f "$BUILD/CMakeCache.txt" ] || [ "${1:-}" = "--reconfigure" ] || [ -n "$
     -DENABLE_OPENGL=ON -DENABLE_VULKAN=OFF -DENABLE_SOFTWARE_RENDERER=ON \
     -DENABLE_TESTS=OFF -DENABLE_LTO=OFF -DCITRA_WARNINGS_AS_ERRORS=OFF \
     -DCITRA_USE_PRECOMPILED_HEADERS=OFF -DENABLE_MICROPROFILE=OFF \
-    -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CFLAGS -include cstdlib" \
+    -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CFLAGS -include cstdlib -include cstdint -include cstring -include cstdio -include vector -include string -include memory -include algorithm -include utility -include functional -include map -include array -include optional -include variant" \
     -DGAEMBOY3DS_FRONTEND="$HERE/frontend/gaemboy3ds_web.cpp" \
     -DGAEMBOY3DS_LINK_FLAGS="$LINK_FLAGS"
 fi
