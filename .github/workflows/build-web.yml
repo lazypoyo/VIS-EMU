@@ -16,7 +16,43 @@ permissions:
   id-token: write
 
 jobs:
+  demos:
+    # Free, redistributable homebrew built from source (no commercial games, ever).
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - name: Build Craftus Reloaded (MIT)
+        continue-on-error: true
+        run: |
+          git clone --depth 1 --recursive https://github.com/RSDuck/craftus_reloaded.git craftus
+          make -C craftus -j2
+          mkdir -p out && cp craftus/*.3dsx out/craftus_reloaded.3dsx
+          cp craftus/LICENSE out/craftus_reloaded.LICENSE || true
+      - name: Build Super Haxagon (GPLv3)
+        continue-on-error: true
+        run: |
+          git clone --depth 1 --recursive https://github.com/AJ-Walter/SuperHaxagon.git haxagon || \
+          git clone --depth 1 --recursive https://github.com/RedInquisitive/SuperHaxagon.git haxagon
+          make -C haxagon 3ds -j2 || make -C haxagon -j2
+          mkdir -p out && find haxagon -name "*.3dsx" -exec cp {} out/SuperHaxagon.3dsx \; -quit
+          cp haxagon/LICENSE* out/SuperHaxagon.LICENSE || true
+      - name: Notices
+        run: |
+          mkdir -p out
+          cat > out/README.md <<'EOF2'
+          # Demo homebrew
+          Built from source in CI and redistributed under their own licenses:
+          - Craftus Reloaded by Kemal Afzal "RSDuck" (MIT) https://github.com/RSDuck/craftus_reloaded
+          - Super Haxagon (GPL-3.0) https://github.com/RedInquisitive/SuperHaxagon
+          EOF2
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-homebrew
+          path: out/
+
   build:
+    needs: demos
     runs-on: ubuntu-22.04
     timeout-minutes: 300
     steps:
@@ -41,6 +77,11 @@ jobs:
 
       - name: Record source commit
         run: echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY} @ ${GITHUB_SHA}" > browser/dist/SOURCE.txt
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-homebrew
+          path: browser/dist/homebrew
 
       - run: touch browser/dist/.nojekyll
 
