@@ -68,8 +68,8 @@ jobs:
       - name: Install Emscripten
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
-          "$HOME/emsdk/emsdk" install latest
-          "$HOME/emsdk/emsdk" activate latest
+          "$HOME/emsdk/emsdk" install 4.0.10
+          "$HOME/emsdk/emsdk" activate 4.0.10
           source "$HOME/emsdk/emsdk_env.sh"
           emcc --version | head -1
 
