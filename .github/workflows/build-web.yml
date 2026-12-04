@@ -25,17 +25,22 @@ jobs:
         continue-on-error: true
         run: |
           git clone --depth 1 --recursive https://github.com/RSDuck/craftus_reloaded.git craftus
+          sed -i '/^CFLAGS/ s/$/ -Wno-error=incompatible-pointer-types -Wno-error=int-conversion -Wno-error=implicit-function-declaration -Wno-incompatible-pointer-types -Wno-int-conversion/' craftus/Makefile
           make -C craftus -j2
           mkdir -p out && cp craftus/*.3dsx out/craftus_reloaded.3dsx
           cp craftus/LICENSE out/craftus_reloaded.LICENSE || true
-      - name: Build Super Haxagon (GPLv3)
+      - name: Fetch Super Haxagon (GPLv3, official release build)
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git clone --depth 1 --recursive https://github.com/AJ-Walter/SuperHaxagon.git haxagon || \
-          git clone --depth 1 --recursive https://github.com/RedInquisitive/SuperHaxagon.git haxagon
-          make -C haxagon 3ds -j2 || make -C haxagon -j2
-          mkdir -p out && find haxagon -name "*.3dsx" -exec cp {} out/SuperHaxagon.3dsx \; -quit
-          cp haxagon/LICENSE* out/SuperHaxagon.LICENSE || true
+          apt-get update -qq && apt-get install -y -qq unzip curl >/dev/null
+          mkdir -p out hax && cd hax
+          URL=$(curl -s https://api.github.com/repos/RedTopper/Super-Haxagon/releases/latest | grep -o 'https://[^"]*3DS[^"]*3dsx[^"]*zip' | head -1)
+          echo "downloading $URL"
+          curl -sL "$URL" -o hax.zip && unzip -o hax.zip
+          cp "$(find . -name '*.3dsx' | head -1)" ../out/SuperHaxagon.3dsx
+          curl -sL https://raw.githubusercontent.com/RedTopper/Super-Haxagon/master/LICENSE -o ../out/SuperHaxagon.LICENSE || true
       - name: Notices
         run: |
           mkdir -p out
@@ -43,7 +48,7 @@ jobs:
           # Demo homebrew
           Built from source in CI and redistributed under their own licenses:
           - Craftus Reloaded by Kemal Afzal "RSDuck" (MIT) https://github.com/RSDuck/craftus_reloaded
-          - Super Haxagon (GPL-3.0) https://github.com/RedInquisitive/SuperHaxagon
+          - Super Haxagon by AJ Walter / RedTopper (GPL-3.0; source: https://github.com/RedTopper/Super-Haxagon) - official release build, unmodified
           EOF2
           ls -la out
       - uses: actions/upload-artifact@v4
